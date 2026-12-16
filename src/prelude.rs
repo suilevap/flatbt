@@ -23,5 +23,3 @@ pub use crate::{
     EntryMode, Guarded, Leaf, NodeResult, Selector, Sequence, check, control, guard, leaf, select,
     seq, update, update_slot,
 };
-#[cfg(feature = "serde")]
-pub use crate::{Snapshot, SnapshotError};

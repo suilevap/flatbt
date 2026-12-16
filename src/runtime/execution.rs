@@ -63,31 +63,6 @@ impl<'root, Node: BtNode<Context, Act>, Context, Act> BtState<'root, Node, Conte
         path_id(self.root_node, self.root_state.as_ref(), &self.memory)
     }
 
-    /// This agent's invocation and memory, ready to serialize. See
-    /// [`crate::snapshot`] for what a snapshot does and doesn't promise.
-    #[cfg(feature = "serde")]
-    pub fn snapshot(&self) -> crate::Snapshot<Node::State, Node::Memory>
-    where
-        Node::State: Clone,
-        Node::Memory: Clone,
-    {
-        crate::Snapshot::new(self.root_node, self.root_state.clone(), self.memory.clone())
-    }
-
-    /// Puts a snapshot back, so the next update continues the stage this
-    /// agent was in. A snapshot from another tree, or from this tree before
-    /// it changed, is refused with nothing applied.
-    #[cfg(feature = "serde")]
-    pub fn restore(
-        &mut self,
-        snapshot: crate::Snapshot<Node::State, Node::Memory>,
-    ) -> Result<(), crate::SnapshotError> {
-        let (state, memory) = snapshot.into_parts(self.root_node)?;
-        self.root_state = state;
-        self.memory = memory;
-        Ok(())
-    }
-
     /// Reports the tree and its invocation state to `inspector`.
     pub fn inspect(&self, inspector: &mut dyn Inspector) {
         self.root_node
@@ -187,33 +162,4 @@ fn run_root<Context, Act, Node: BtNode<Context, Act>>(
         *slot = None;
     }
     result
-}
-
-/// [`BtState::snapshot`] over caller-owned state and memory, for a driver
-/// using [`update_slot`].
-#[cfg(feature = "serde")]
-pub fn snapshot_slot<Context, Act, Node: BtNode<Context, Act>>(
-    node: &Node,
-    slot: &Option<Node::State>,
-    memory: &Node::Memory,
-) -> crate::Snapshot<Node::State, Node::Memory>
-where
-    Node::State: Clone,
-    Node::Memory: Clone,
-{
-    crate::Snapshot::new(node, slot.clone(), memory.clone())
-}
-
-/// [`BtState::restore`] over caller-owned state and memory.
-#[cfg(feature = "serde")]
-pub fn restore_slot<Context, Act, Node: BtNode<Context, Act>>(
-    node: &Node,
-    slot: &mut Option<Node::State>,
-    memory: &mut Node::Memory,
-    snapshot: crate::Snapshot<Node::State, Node::Memory>,
-) -> Result<(), crate::SnapshotError> {
-    let (state, restored) = snapshot.into_parts(node)?;
-    *slot = state;
-    *memory = restored;
-    Ok(())
 }

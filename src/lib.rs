@@ -51,18 +51,12 @@
 //!   runtime and composition only.
 //! - `std`: diagnostics on stderr and `set_error_handler`. Without it the crate
 //!   is `no_std` and allocation-free, and diagnostics are discarded.
-//! - `serde` (off by default): [`snapshot`], saving one agent's invocation
-//!   and memory and putting it back. It brings serde, so it isn't folded
-//!   into either feature above.
 
 #![no_std]
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "std")]
 extern crate std;
-
-#[cfg(feature = "serde")]
-extern crate alloc;
 
 pub mod composition;
 pub mod inspect;
@@ -73,8 +67,6 @@ pub mod prelude;
 pub mod runtime;
 #[cfg(feature = "extras")]
 pub mod scope;
-#[cfg(feature = "serde")]
-pub mod snapshot;
 pub mod trace;
 
 pub use composition::{
@@ -97,9 +89,5 @@ pub(crate) use runtime::log_error;
 pub use runtime::{BtNode, BtState, Entry, EntryMode, NodeResult, update, update_slot};
 #[cfg(feature = "std")]
 pub use runtime::{ErrorHandler, set_error_handler};
-#[cfg(feature = "serde")]
-pub use runtime::{restore_slot, snapshot_slot};
-#[cfg(feature = "serde")]
-pub use snapshot::{SNAPSHOT_VERSION, Snapshot, SnapshotError};
 
 include!(concat!(env!("OUT_DIR"), "/child_indices.rs"));

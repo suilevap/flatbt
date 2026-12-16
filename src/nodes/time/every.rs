@@ -21,8 +21,6 @@ pub fn reevaluate_every<Span, Child>(span: Span, child: Child) -> ReevaluateEver
 }
 
 /// When the child was last evaluated, and its state.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ReevaluateEveryState<Instant, ChildState> {
     child: ChildState,
     evaluated: Option<Instant>,

@@ -80,8 +80,7 @@ impl<Context, Act, Shape: ParamShape> BtChildren<Context, Act, Shape> for () {
 macro_rules! tuple_children {
     (@generate_impl $state:ident $memory:ident; $($index:tt $node:ident $variant:ident $child_state:ident $child_memory:ident),+) => {
         /// One active child state; the variant encodes its index.
-        #[derive(Default, Clone)]
-        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+        #[derive(Default)]
         pub enum $state<$($node),+> {
             #[default]
             Empty,
@@ -90,8 +89,7 @@ macro_rules! tuple_children {
 
         /// Every child's memory, in order. A struct rather than a tuple, which
         /// implements `Default` only up to 12 elements.
-        #[derive(Default, Clone)]
-        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+        #[derive(Default)]
         pub struct $memory<$($child_memory),+>($(pub $child_memory),+);
 
         impl<Context, Act, Shape: ParamShape, $($node, $child_state, $child_memory),+> BtChildren<Context, Act, Shape> for ($($node,)+)

@@ -156,16 +156,14 @@ pub fn order_by<Order, Children>(order: Order, children: Children) -> Ordered<Or
 }
 
 /// The order's memory and the children's.
-#[derive(Default, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Default)]
 pub struct OrderedMemory<OrderMemory, ChildrenMemory> {
     children: ChildrenMemory,
     order: OrderMemory,
 }
 
 /// Inner children, order state, and the position being visited.
-#[derive(Default, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Default)]
 pub struct OrderedState<OrderState, ChildrenState> {
     // Drop descendants first, as the rest of the tree does.
     children: ChildrenState,

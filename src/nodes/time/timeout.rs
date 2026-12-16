@@ -20,8 +20,6 @@ pub fn timeout<Span, Child>(span: Span, child: Child) -> Timeout<Span, Child> {
 }
 
 /// When the child started, and its state.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeoutState<Instant, ChildState> {
     child: ChildState,
     started: Option<Instant>,

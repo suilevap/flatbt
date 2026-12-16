@@ -16,8 +16,6 @@ pub struct GoalCall<'a, Goal> {
 }
 
 /// How a subgoal ended, for the goal that asked for it.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct Outcome<Goal> {
     asker: u8,
     goal: Goal,
@@ -146,20 +144,9 @@ impl<Context, Goal, IsDone: Fn(&Context, &Goal) -> bool> GoalDone<Context, Goal>
 }
 
 /// The stack, the results subgoals returned, and the top goal's run state.
-#[derive(Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(
-    feature = "serde",
-    serde(bound(
-        serialize = "Goal: serde::Serialize, DispatchState: serde::Serialize",
-        deserialize = "Goal: serde::Deserialize<'de>, DispatchState: serde::Deserialize<'de>"
-    ))
-)]
 pub struct GoalsState<Goal, DispatchState, const DEPTH: usize> {
     top: DispatchState,
-    #[cfg_attr(feature = "serde", serde(with = "crate::snapshot::array"))]
     goals: [Option<Goal>; DEPTH],
-    #[cfg_attr(feature = "serde", serde(with = "crate::snapshot::array"))]
     results: [Option<Outcome<Goal>>; DEPTH],
 }
 

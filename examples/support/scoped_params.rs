@@ -1,7 +1,6 @@
 use flatbt::{BtAction, BtNode, Entry, NodeResult};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Vector2(pub f32, pub f32);
 
 pub struct World {

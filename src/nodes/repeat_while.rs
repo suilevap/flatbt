@@ -82,8 +82,7 @@ pub fn repeat_while<Condition, Child, Reads>(
 }
 
 /// Child state, and whether it has returned `Running` since it started.
-#[derive(Default, Clone)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Default)]
 pub struct RepeatWhileState<ChildState> {
     child: ChildState,
     ran: bool,

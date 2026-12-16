@@ -9,5 +9,3 @@ pub use crate::{
     Behavior, BehaviorCommands, BehaviorNode, BehaviorPlugin, BehaviorSystems, BehaviorTree,
     DebugBehavior, Promise, Runner, Tick, TickAt, TreeBuilder, act_every, evaluate_every,
 };
-#[cfg(feature = "serde")]
-pub use crate::{BehaviorSnapshot, BehaviorState};

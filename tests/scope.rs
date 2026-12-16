@@ -332,8 +332,6 @@ fn a_leading_with_binds_the_whole_node_after_it() {
     assert_eq!(world.walked_to, [Vector2(1.0, 2.0)]);
 }
 
-// A local that can't be written down, which `serde` asks every local to be.
-#[cfg(not(feature = "serde"))]
 #[test]
 fn nested_branch_scopes_release_children_before_locals_on_preemption_reset_and_completion() {
     use std::sync::{Arc, Mutex};
