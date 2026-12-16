@@ -78,8 +78,7 @@ macro_rules! __flatbt_scope {
     };
     (@locals [$locals:ident $value:ident] [$($field:ident: $ty:ty,)*] [$($init:tt)*];
         $control:ident { $($body:tt)* } $(;)?) => {{
-        #[derive(Default)]
-        struct $locals { $($field: $ty,)* }
+        $crate::__flatbt_locals!($locals { $($field: $ty,)* });
         // Reports each local, with `Debug` when its type has it and `..` otherwise.
         fn inspect_locals(locals: &$locals, inspector: &mut dyn $crate::inspect::Inspector) {
             #[allow(unused_imports)]
@@ -167,5 +166,33 @@ macro_rules! __flatbt_scope {
     (@ $($invalid:tt)*) => { compile_error!("expected local declarations, then sequence { ... } or select { ... } with node expressions ending in ; and optional .with(local, out local) or leading with(local, out local) bindings") };
     ($($body:tt)*) => {
         $crate::__flatbt_scope!(@locals [__FlatbtLocals __flatbt_locals] [] []; $($body)*)
+    };
+}
+
+/// The locals `scope!` declares. Two definitions, because a `cfg` inside the
+/// expansion would read the caller's features rather than FlatBT's.
+#[cfg(feature = "serde")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __flatbt_locals {
+    ($locals:ident { $($field:ident: $ty:ty,)* }) => {
+        #[derive(
+            Default,
+            Clone,
+            $crate::snapshot::serde::Serialize,
+            $crate::snapshot::serde::Deserialize,
+        )]
+        #[serde(crate = "flatbt::snapshot::serde")]
+        struct $locals { $($field: $ty,)* }
+    };
+}
+
+#[cfg(not(feature = "serde"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __flatbt_locals {
+    ($locals:ident { $($field:ident: $ty:ty,)* }) => {
+        #[derive(Default)]
+        struct $locals { $($field: $ty,)* }
     };
 }

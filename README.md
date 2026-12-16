@@ -855,6 +855,32 @@ cargo run --example resume
 | [scoped_params](examples/scoped_params.rs) | Named local bindings |
 | [scoped_params_manual](examples/scoped_params_manual.rs) | Equivalent function API |
 
+## Save an agent
+
+The `serde` feature snapshots one agent's invocation and every node's memory.
+That is the state itself: sequence cursors, the instants time nodes started
+at, repeat counters, scope locals, goal stacks and cooldown memory. Restoring
+continues the stage an agent was in, which rebuilding a blackboard and ticking
+a fresh tree cannot do, because a sequence's stage lives only in its cursor.
+
+```rust
+let saved = serde_json::to_string(&state.snapshot())?;
+// Later, possibly in another process:
+state.restore(serde_json::from_str(&saved)?)?;
+```
+
+A snapshot carries a version and a fingerprint of the tree's structure and
+configuration. Another tree, or this one after an edit, is refused with
+nothing applied. The methods exist when the state the application owns
+serializes — action state, scope locals, goals, custom node state and the
+clock's instant. Enabling it asks `scope!` locals and, in Bevy, every tree
+in the app for that, because a hidden state type can't prove it otherwise;
+a cancellation handle or an unkeyed ECS entity fails to compile rather than
+failing at save time. Instants travel
+verbatim; a caller whose clock restarts owns that difference. In Bevy,
+`BehaviorSnapshot` names the tree by its builder and crosses the boundary as
+JSON, because the state type can't be written down.
+
 ## Advanced configuration
 
 <details>
@@ -862,12 +888,13 @@ cargo run --example resume
 
 ### Features
 
-Both on by default.
+`extras` and `std` are on by default. `serde` isn't, because it brings a dependency.
 
 | Feature | Adds |
 | --- | --- |
 | `extras` | `flatbt::nodes` (`BtAction`, `action`, cancellation, `choose!`, `order_by` and `per_child!`, decorators and helpers) and `flatbt::scope` (`scope!`, bindings) |
 | `std` | Diagnostics on stderr, and `set_error_handler` to route them elsewhere |
+| `serde` | `Snapshot`, saving one agent's invocation and memory and putting it back |
 
 Without `std` the crate is `no_std`; diagnostics are discarded, and the node
 still fails. For the runtime and composition only:

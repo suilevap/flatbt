@@ -130,5 +130,8 @@ pub use debug::DebugBehavior;
 pub use plugin::{BehaviorPlugin, BehaviorSystems};
 pub use stagger::{act_every, evaluate_every};
 pub use tree::{
-    Behavior, BehaviorCommands, BehaviorNode, BehaviorTree, Tick, TickAt, TickFn, TreeBuilder,
+    Behavior, BehaviorCommands, BehaviorNode, BehaviorTree, StateBounds, Tick, TickAt, TickFn,
+    TreeBuilder,
 };
+#[cfg(feature = "serde")]
+pub use tree::{BehaviorSnapshot, BehaviorState};

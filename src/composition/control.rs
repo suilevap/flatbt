@@ -22,7 +22,8 @@ impl ControlOp {
 }
 
 /// Policy state plus child state, whose variant encodes selection.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ControlState<PolicyState, ChildrenState> {
     // Drop descendants before policy state.
     children: ChildrenState,
@@ -30,7 +31,8 @@ pub struct ControlState<PolicyState, ChildrenState> {
 }
 
 /// Policy memory plus every child's memory.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ControlMemory<PolicyMemory, ChildrenMemory> {
     children: ChildrenMemory,
     inner: PolicyMemory,

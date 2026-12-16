@@ -101,7 +101,8 @@ impl<Context, Act, Locals> ScopeInit<Context, Act, Locals> for NoInit {
 pub struct Init<Nodes>(Nodes);
 
 /// Initializer state, and whether they ran for this invocation.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct InitState<NodesState> {
     init: NodesState,
     done: bool,
@@ -164,14 +165,16 @@ impl<Context, Act, Locals: 'static, Nodes: BtChildren<Context, Act, Write<Locals
 }
 
 /// Memory of a scope's child and initializers.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScopeMemory<ChildMemory, InitializersMemory = ()> {
     child: ChildMemory,
     init: InitializersMemory,
 }
 
 /// Inline state; descendants drop before locals.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScopeState<Locals, ChildState, InitializersState = ()> {
     child: ChildState,
     init: InitializersState,
