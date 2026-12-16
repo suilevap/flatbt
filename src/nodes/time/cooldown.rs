@@ -38,13 +38,16 @@ pub fn success_cooldown<Span, Child>(span: Span, child: Child) -> Cooldown<Span,
 }
 
 /// Whether the child has started in this run, and its state.
-#[derive(Default)]
+#[derive(Default, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CooldownState<ChildState> {
     child: ChildState,
     started: bool,
 }
 
 /// When the cooldown last began, and the child's memory.
+#[derive(Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CooldownMemory<Instant, ChildMemory> {
     child: ChildMemory,
     last: Option<Instant>,

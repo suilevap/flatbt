@@ -25,6 +25,14 @@ default = ["std", "extras"]
 std = []
 # The `nodes` and `scope` modules: actions, `choose!`, `scope!`.
 extras = []
+# Invocation snapshots. Brings serde, so it is its own feature.
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
 
 [[example]]
 name = "action"
@@ -105,6 +113,10 @@ required-features = ["extras"]
 [[test]]
 name = "goal"
 required-features = ["extras"]
+
+[[test]]
+name = "snapshot"
+required-features = ["extras", "serde"]
 
 [[test]]
 name = "time"

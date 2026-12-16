@@ -122,6 +122,8 @@ fn inactive_nodes_are_marked_when_included() {
     );
 }
 
+// A local that can't be written down, which `serde` asks every local to be.
+#[cfg(not(feature = "serde"))]
 #[test]
 fn locals_without_debug_are_elided() {
     struct Secret;

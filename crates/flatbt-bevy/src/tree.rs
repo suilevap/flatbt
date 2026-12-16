@@ -8,6 +8,28 @@ use bevy_ecs::world::{DeferredWorld, EntityWorldMut};
 use flatbt::inspect::{Describe, describe, path_id};
 use flatbt::{BtNode, EntryMode, NodeResult, update_slot};
 
+/// What invocation state and memory must be beyond FlatBT's own bounds.
+/// With `serde`, serializable: a tree returned as `impl BehaviorNode`
+/// hides its state type, so unless the trait says the state can be written
+/// down, no caller can prove it and snapshots would only work for trees
+/// whose type happens to be nameable. Enabling the feature therefore asks
+/// every tree in the app for serializable state, which is the honest price
+/// of saving any of them.
+#[cfg(feature = "serde")]
+pub trait StateBounds:
+    Default + Send + Sync + Clone + serde::Serialize + serde::de::DeserializeOwned + 'static
+{
+}
+#[cfg(feature = "serde")]
+impl<T> StateBounds for T where
+    T: Default + Send + Sync + Clone + serde::Serialize + serde::de::DeserializeOwned + 'static
+{
+}
+#[cfg(not(feature = "serde"))]
+pub trait StateBounds: Default + Send + Sync + 'static {}
+#[cfg(not(feature = "serde"))]
+impl<T: Default + Send + Sync + 'static> StateBounds for T {}
+
 /// A tree that can drive agents whose blackboard is `Blackboard` and whose decisions are
 /// `Act`, with one state type.
 ///
@@ -25,16 +47,16 @@ pub trait BehaviorNode<Blackboard, Act = ()>:
     BtNode<Blackboard, Act, State = Self::Data, Memory = Self::MemoryData> + Send + Sync + 'static
 {
     /// Inline invocation state for the whole tree.
-    type Data: Default + Send + Sync + 'static;
+    type Data: StateBounds;
     /// Every node's memory, kept for the agent's lifetime.
-    type MemoryData: Default + Send + Sync + 'static;
+    type MemoryData: StateBounds;
 }
 
 impl<Blackboard, Act, Node, NodeState, NodeMemory> BehaviorNode<Blackboard, Act> for Node
 where
     Node: BtNode<Blackboard, Act, State = NodeState, Memory = NodeMemory> + Send + Sync + 'static,
-    NodeState: Default + Send + Sync + 'static,
-    NodeMemory: Default + Send + Sync + 'static,
+    NodeState: StateBounds,
+    NodeMemory: StateBounds,
 {
     type Data = NodeState;
     type MemoryData = NodeMemory;
@@ -201,6 +223,13 @@ impl<
     }
 }
 
+/// A snapshot of one agent running the tree named by `Builder`.
+#[cfg(feature = "serde")]
+pub type BehaviorState<Blackboard, Act, Builder> = flatbt::Snapshot<
+    <<Builder as TreeBuilder<Blackboard, Act>>::Tree as BehaviorNode<Blackboard, Act>>::Data,
+    <<Builder as TreeBuilder<Blackboard, Act>>::Tree as BehaviorNode<Blackboard, Act>>::MemoryData,
+>;
+
 /// One agent's invocation state for the tree named by `Builder`.
 ///
 /// Holds only what is per-agent: the state of a suspended invocation, sized
@@ -323,6 +352,27 @@ impl<
     pub fn forget(&mut self) {
         self.state = None;
         self.memory = Default::default();
+    }
+
+    /// This agent's invocation and memory, ready to serialize. See
+    /// `flatbt::snapshot`: restoring it continues the stage the agent was
+    /// in, which rebuilding a blackboard and ticking a fresh tree doesn't.
+    #[cfg(feature = "serde")]
+    pub fn snapshot(&self, tree: &Builder::Tree) -> BehaviorState<Blackboard, Act, Builder> {
+        flatbt::snapshot_slot(tree, &self.state, &self.memory)
+    }
+
+    /// Puts a snapshot back. A snapshot from another tree, or from this
+    /// tree before it changed, is refused with nothing applied. The
+    /// standing act is left to the next tick, which decides it again from
+    /// the restored stage.
+    #[cfg(feature = "serde")]
+    pub fn restore(
+        &mut self,
+        tree: &Builder::Tree,
+        snapshot: BehaviorState<Blackboard, Act, Builder>,
+    ) -> Result<(), flatbt::SnapshotError> {
+        flatbt::restore_slot(tree, &mut self.state, &mut self.memory, snapshot)
     }
 
     /// A text view of this agent's running path, for logs and debugging. See
@@ -510,5 +560,83 @@ impl BehaviorCommands for EntityWorldMut<'_> {
             behavior.restart();
         }
         self
+    }
+}
+
+/// Saving and restoring one agent's invocation, by naming its tree.
+///
+/// The same problem [`BehaviorCommands`] solves: the state type can't be
+/// written down, so the builder names it and JSON is what crosses the
+/// boundary. A game that stores something else can call
+/// [`Behavior::snapshot`] from a system that queries the component
+/// generically instead.
+#[cfg(feature = "serde")]
+pub trait BehaviorSnapshot {
+    /// This agent's invocation and memory as JSON, or `None` when it isn't
+    /// running this tree.
+    fn snapshot_behavior<Blackboard, Act, Builder>(
+        &self,
+        tree: Builder,
+    ) -> Option<Result<serde_json::Value, serde_json::Error>>
+    where
+        Blackboard: Send + Sync + 'static,
+        Act: Send + Sync + 'static,
+        Builder: TreeBuilder<Blackboard, Act>;
+
+    /// Puts a snapshot back, before the agent's next tick. The error says
+    /// why nothing was applied: malformed JSON, a version this build
+    /// doesn't read, or a tree that changed since the save.
+    fn restore_behavior<Blackboard, Act, Builder>(
+        &mut self,
+        tree: Builder,
+        snapshot: serde_json::Value,
+    ) -> Result<(), String>
+    where
+        Blackboard: Send + Sync + 'static,
+        Act: Send + Sync + 'static,
+        Builder: TreeBuilder<Blackboard, Act>,
+        <Builder::Tree as BehaviorNode<Blackboard, Act>>::Data: Clone + serde::de::DeserializeOwned,
+        <Builder::Tree as BehaviorNode<Blackboard, Act>>::MemoryData:
+            Clone + serde::de::DeserializeOwned;
+}
+
+#[cfg(feature = "serde")]
+impl BehaviorSnapshot for EntityWorldMut<'_> {
+    fn snapshot_behavior<Blackboard, Act, Builder>(
+        &self,
+        tree: Builder,
+    ) -> Option<Result<serde_json::Value, serde_json::Error>>
+    where
+        Blackboard: Send + Sync + 'static,
+        Act: Send + Sync + 'static,
+        Builder: TreeBuilder<Blackboard, Act>,
+    {
+        let behavior = self.get::<Behavior<Blackboard, Act, Builder>>()?;
+        // Built for its fingerprint alone. A tree is an immutable
+        // definition, so a second one describes the same structure as the
+        // resource the tick uses.
+        Some(serde_json::to_value(behavior.snapshot(&tree.build())))
+    }
+
+    fn restore_behavior<Blackboard, Act, Builder>(
+        &mut self,
+        tree: Builder,
+        snapshot: serde_json::Value,
+    ) -> Result<(), String>
+    where
+        Blackboard: Send + Sync + 'static,
+        Act: Send + Sync + 'static,
+        Builder: TreeBuilder<Blackboard, Act>,
+        <Builder::Tree as BehaviorNode<Blackboard, Act>>::Data: Clone + serde::de::DeserializeOwned,
+        <Builder::Tree as BehaviorNode<Blackboard, Act>>::MemoryData:
+            Clone + serde::de::DeserializeOwned,
+    {
+        let snapshot = serde_json::from_value(snapshot).map_err(|e| e.to_string())?;
+        let Some(mut behavior) = self.get_mut::<Behavior<Blackboard, Act, Builder>>() else {
+            return Err("this agent isn't running that tree".into());
+        };
+        behavior
+            .restore(&tree.build(), snapshot)
+            .map_err(|e| e.to_string())
     }
 }
